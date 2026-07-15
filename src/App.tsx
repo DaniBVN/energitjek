@@ -51,6 +51,7 @@ export default function App() {
 
   // Track simulationResult in a ref so we can guard without it being a reactive dependency
   const simulationResultRef = useRef(simulationResult)
+  // eslint-disable-next-line react-hooks/refs
   simulationResultRef.current = simulationResult
 
   // Auto re-simulate when solar/battery/addon config changes while results exist
