@@ -49,15 +49,17 @@ test.describe('Fast spotpris', () => {
   test('enabling fixed spot price shows the øre/kWh slider', async ({ page }) => {
     await goToResults(page)
 
-    // The price slider label should not be visible yet
-    await expect(page.getByText('Spotpris')).not.toBeVisible()
+    // The price slider label should not be visible yet.
+    // exact: true avoids matching "Fast spotpris" / "...spotpriser" elsewhere on the page.
+    await expect(page.getByText('Spotpris', { exact: true })).not.toBeVisible()
 
     // Enable fixed spot price — find the switch in the Priser card
     const pricingSection = page.locator('text=Fast spotpris').locator('../..')
     await pricingSection.getByRole('switch').click()
 
     // Slider label and current value should now appear
-    await expect(page.getByText('Spotpris')).toBeVisible()
-    await expect(page.getByText(/\d+ øre\/kWh/)).toBeVisible()
+    const spotprisLabel = page.getByText('Spotpris', { exact: true })
+    await expect(spotprisLabel).toBeVisible()
+    await expect(spotprisLabel.locator('..').getByText(/\d+ øre\/kWh/)).toBeVisible()
   })
 })

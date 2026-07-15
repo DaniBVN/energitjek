@@ -5,11 +5,10 @@ import { mockExternalAPIs, geocodeAddress, makeSpotPricesResponse, makeGridTarif
 // Re-export local mocks so the slow loading-state test can use them
 export { makeSpotPricesResponse, makeGridTariffResponse }
 
-/** Switch to manual mode and geocode an address, then calculate. */
+/** Geocode an address — a successful geocode auto-triggers the calculation. */
 async function goToResultsManual(page: import('@playwright/test').Page) {
-  await page.getByRole('button', { name: 'Manuel' }).click()
   await geocodeAddress(page)
-  await page.getByRole('button', { name: 'Beregn besparelse' }).click()
+  await expect(page.getByText('Estimeret besparelse')).toBeVisible()
 }
 
 test.describe('Full calculation flow', () => {
@@ -46,7 +45,9 @@ test.describe('Full calculation flow', () => {
     await mockExternalAPIs(page)
     await goToResultsManual(page)
 
-    await expect(page.getByText('Månedlig besparelse')).toBeVisible()
+    // Monthly savings breakdown is an Advanced-mode chart
+    await page.getByRole('button', { name: 'Avanceret' }).click()
+    await expect(page.getByText('Månedlig besparelse (DKK)')).toBeVisible()
   })
 
   test('shows data year badge in results', async ({ page }) => {
@@ -57,10 +58,9 @@ test.describe('Full calculation flow', () => {
     await expect(page.getByText('Data: 2023')).toBeVisible()
   })
 
-  test('shows error if calculate clicked without geocoding', async ({ page }) => {
+  test('calculate button is disabled without a geocoded address', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Beregn besparelse' }).click()
-    await expect(page.getByText('Indtast og bekræft din adresse først')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Beregn besparelse' })).toBeDisabled()
   })
 
   test('can navigate back to inputs from results', async ({ page }) => {
@@ -69,11 +69,11 @@ test.describe('Full calculation flow', () => {
     await goToResultsManual(page)
 
     await expect(page.getByText('Estimeret besparelse')).toBeVisible()
-    await page.getByText('← Ret adresse og forbrug').click()
+    await page.getByText('← Ny beregning').click()
     await expect(page.getByText('Beregn din solcelleøkonomi')).toBeVisible()
   })
 
-  test('button shows loading state while fetching', async ({ page }) => {
+  test('shows loading state while fetching', async ({ page }) => {
     await page.goto('/')
     await page.route('**/nominatim.openstreetmap.org/**', route =>
       route.fulfill({
@@ -91,10 +91,10 @@ test.describe('Full calculation flow', () => {
       })
     })
 
-    await page.getByRole('button', { name: 'Manuel' }).click()
+    // Geocoding auto-triggers the calculation, which then hits the slow PVGIS mock above.
     await geocodeAddress(page)
-    await page.getByRole('button', { name: 'Beregn besparelse' }).click()
-    await expect(page.getByRole('button', { name: 'Beregner…' })).toBeVisible()
+    await expect(page.getByText('Henter soldata og beregner…')).toBeVisible()
+    await expect(page.getByText('Estimeret besparelse')).toBeVisible()
   })
 })
 
@@ -106,7 +106,10 @@ test.describe('Solar config form', () => {
 
     // SolarConfigForm is in the results sidebar — verify default values
     await expect(page.getByText('6 kWp').first()).toBeVisible()
-    await expect(page.getByText('35 °')).toBeVisible()
+
+    // Tilt/azimuth fields are Advanced-mode only
+    await page.getByRole('button', { name: 'Avanceret' }).click()
+    await expect(page.getByText('35 °', { exact: true })).toBeVisible()
     await expect(page.getByText('Syd (0°)')).toBeVisible()
   })
 })

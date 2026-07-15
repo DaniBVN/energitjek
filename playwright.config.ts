@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
+  // tests/production runs only against the live deployment, via `npm run test:production`
+  // (see playwright.production.config.ts) — exclude it from the local dev-server run.
+  testIgnore: '**/production/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

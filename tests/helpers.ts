@@ -76,7 +76,7 @@ export async function mockExternalAPIs(
   )
 }
 
-/** Geocode an address on the manual input page. */
+/** Geocode an address on the input page. */
 export async function geocodeAddress(page: Page, address = 'Rådhuspladsen 2, Aarhus') {
   await page.getByPlaceholder('Søndergade 12, 8000 Aarhus').fill(address)
   await page.getByRole('button', { name: 'Søg' }).click()
@@ -84,8 +84,10 @@ export async function geocodeAddress(page: Page, address = 'Rådhuspladsen 2, Aa
 }
 
 /**
- * Navigate from the home page to the results page using the manual input mode.
+ * Navigate from the home page to the results page.
  * Mocks all external APIs and performs a full calculation.
+ * A successful geocode auto-triggers the calculation, so no explicit
+ * "Beregn besparelse" click is needed.
  */
 export async function goToResults(
   page: Page,
@@ -94,10 +96,6 @@ export async function goToResults(
   await page.goto('/')
   await mockExternalAPIs(page, opts)
 
-  // Switch to manual mode
-  await page.getByRole('button', { name: 'Manuel' }).click()
-
   await geocodeAddress(page)
-  await page.getByRole('button', { name: 'Beregn besparelse' }).click()
   await expect(page.getByText('Estimeret besparelse')).toBeVisible()
 }

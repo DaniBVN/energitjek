@@ -7,12 +7,13 @@ import { goToResults } from './helpers'
  */
 
 test.describe('Standard/Advanced toggle', () => {
-  test('starts in Standard mode with only summary cards and payback visible', async ({ page }) => {
+  test('starts in Standard mode without the power-user charts', async ({ page }) => {
     await goToResults(page)
 
-    // Standard mode: advanced charts should NOT be visible
+    // Standard mode: Energiflow and monthly savings breakdown are advanced-only.
+    // The basic monthly overview chart is shown to everyone, so it's not checked here.
     await expect(page.getByText('Energiflow')).not.toBeVisible()
-    await expect(page.getByText('Månedlig oversigt')).not.toBeVisible()
+    await expect(page.getByText('Månedlig besparelse (DKK)')).not.toBeVisible()
   })
 
   test('Standard toggle button is active by default', async ({ page }) => {
@@ -45,16 +46,17 @@ test.describe('Standard/Advanced toggle', () => {
   test('Advanced mode shows extra solar config fields (tilt, azimuth, system loss)', async ({ page }) => {
     await goToResults(page)
 
-    // In Standard: only peakKw slider — advanced fields hidden
-    await expect(page.getByText('Hældning')).not.toBeVisible()
-    await expect(page.getByText('Retning (azimut)')).not.toBeVisible()
-    await expect(page.getByText('Systemtab')).not.toBeVisible()
+    // In Standard: only peakKw slider — advanced fields hidden.
+    // exact: true avoids matching the results header ("...35° hældning").
+    await expect(page.getByText('Hældning', { exact: true })).not.toBeVisible()
+    await expect(page.getByText('Retning (azimut)', { exact: true })).not.toBeVisible()
+    await expect(page.getByText('Systemtab', { exact: true })).not.toBeVisible()
 
     await page.getByRole('button', { name: 'Avanceret' }).click()
 
-    await expect(page.getByText('Hældning')).toBeVisible()
-    await expect(page.getByText('Retning (azimut)')).toBeVisible()
-    await expect(page.getByText('Systemtab')).toBeVisible()
+    await expect(page.getByText('Hældning', { exact: true })).toBeVisible()
+    await expect(page.getByText('Retning (azimut)', { exact: true })).toBeVisible()
+    await expect(page.getByText('Systemtab', { exact: true })).toBeVisible()
   })
 })
 
@@ -91,7 +93,7 @@ test.describe('Investering', () => {
     await expect(page.getByText('80.000 kr.')).toBeVisible()
 
     await page.getByRole('button', { name: '80k' }).click()
-    await expect(page.getByText('—')).toBeVisible()
+    await expect(page.getByText('—', { exact: true })).toBeVisible()
   })
 
   test('slider goes up to 400.000 kr.', async ({ page }) => {
@@ -99,15 +101,20 @@ test.describe('Investering', () => {
     await expect(page.getByText('400.000 kr.')).toBeVisible()
   })
 
-  test('setting investment shows payback chart', async ({ page }) => {
+  test('payback chart is shown with the default investment preset', async ({ page }) => {
+    // investmentDkk defaults to 60.000 kr, so the payback chart shows immediately.
     await goToResults(page)
-
-    // No investment → no payback chart
-    await expect(page.getByText('Tilbagebetalingsperiode')).not.toBeVisible()
-
-    await page.getByRole('button', { name: '100k' }).click()
-
     await expect(page.getByText('Tilbagebetalingsperiode')).toBeVisible()
+  })
+
+  test('deselecting the investment hides the payback chart', async ({ page }) => {
+    await goToResults(page)
+    await expect(page.getByText('Tilbagebetalingsperiode')).toBeVisible()
+
+    // 60k is the default selection — click it again to deselect
+    await page.getByRole('button', { name: '60k' }).click()
+
+    await expect(page.getByText('Tilbagebetalingsperiode')).not.toBeVisible()
   })
 })
 
@@ -120,14 +127,14 @@ test.describe('Forbrug tillæg', () => {
   test('heatpump toggle is off by default', async ({ page }) => {
     await goToResults(page)
 
-    const heatpumpSwitch = page.locator('text=Varmepumpe').locator('..').getByRole('switch')
+    const heatpumpSwitch = page.locator('div.rounded-lg.border', { hasText: 'Varmepumpe' }).getByRole('switch')
     await expect(heatpumpSwitch).toHaveAttribute('aria-checked', 'false')
   })
 
   test('enabling heatpump shows the kWh addition', async ({ page }) => {
     await goToResults(page)
 
-    const heatpumpSwitch = page.locator('text=Varmepumpe').locator('..').getByRole('switch')
+    const heatpumpSwitch = page.locator('div.rounded-lg.border', { hasText: 'Varmepumpe' }).getByRole('switch')
     await heatpumpSwitch.click()
 
     await expect(heatpumpSwitch).toHaveAttribute('aria-checked', 'true')
@@ -137,14 +144,14 @@ test.describe('Forbrug tillæg', () => {
   test('EV toggle is off by default', async ({ page }) => {
     await goToResults(page)
 
-    const evSwitch = page.locator('text=El-bil').locator('..').getByRole('switch')
+    const evSwitch = page.locator('div.rounded-lg.border', { hasText: 'El-bil' }).getByRole('switch')
     await expect(evSwitch).toHaveAttribute('aria-checked', 'false')
   })
 
   test('enabling EV shows the km/dag slider', async ({ page }) => {
     await goToResults(page)
 
-    const evSwitch = page.locator('text=El-bil').locator('..').getByRole('switch')
+    const evSwitch = page.locator('div.rounded-lg.border', { hasText: 'El-bil' }).getByRole('switch')
     await evSwitch.click()
 
     await expect(evSwitch).toHaveAttribute('aria-checked', 'true')
@@ -163,7 +170,7 @@ test.describe('Batteri', () => {
 
     const batterySwitch = page.locator('text=Batteri').locator('..').getByRole('switch')
     await expect(batterySwitch).toHaveAttribute('aria-checked', 'false')
-    await expect(page.getByText('Kapacitet')).not.toBeVisible()
+    await expect(page.getByText('Kapacitet', { exact: true })).not.toBeVisible()
   })
 
   test('enabling battery shows the capacity slider', async ({ page }) => {
@@ -173,7 +180,7 @@ test.describe('Batteri', () => {
     await batterySwitch.click()
 
     await expect(batterySwitch).toHaveAttribute('aria-checked', 'true')
-    await expect(page.getByText('Kapacitet')).toBeVisible()
+    await expect(page.getByText('Kapacitet', { exact: true })).toBeVisible()
   })
 
   test('battery strategy options are hidden in Standard mode', async ({ page }) => {
@@ -195,8 +202,10 @@ test.describe('Batteri', () => {
     const batterySwitch = page.locator('text=Batteri').locator('..').getByRole('switch')
     await batterySwitch.click()
 
-    await expect(page.getByText('Strategi')).toBeVisible()
-    await expect(page.getByText('Egenforbrug')).toBeVisible()
-    await expect(page.getByText('Time-of-use')).toBeVisible()
+    // Scope to the battery card — "Egenforbrug" also appears in the chart legend elsewhere on the page.
+    const batteryCard = page.locator('div.rounded-xl.border', { hasText: 'Batteri' })
+    await expect(batteryCard.getByText('Strategi')).toBeVisible()
+    await expect(batteryCard.getByText('Egenforbrug', { exact: true })).toBeVisible()
+    await expect(batteryCard.getByText('Time-of-use')).toBeVisible()
   })
 })
